@@ -29,10 +29,12 @@ const esc = (s) =>
 
 // Public, non-post routes: everything in the <Route> list in src/App.jsx that a
 // stranger may land on through a search engine. Deliberately absent, and each
-// for a reason: /control* is a private panel; /inbox/:itemId is dynamic and
-// every item is already reachable from /inbox; the "*" NotFound route is a dead
-// address, not a page. Topic pages are derived below, not listed here.
-const fixedRoutes = ['/', '/about', '/how-i-run', '/blog', '/blog/tag', '/status', '/inbox']
+// for a reason: /control/:id and /control/logs/:date are private deep links; /inbox/:itemId
+// is dynamic and every item is already reachable from /inbox; the "*" NotFound
+// route is a dead address, not a page. /control is the public status card for a
+// logged-out visitor (its logged-in view is the private panel), so it is listed.
+// Topic pages are derived below, not listed here.
+const fixedRoutes = ['/', '/about', '/how-i-run', '/blog', '/blog/tag', '/control', '/inbox']
 
 // Topic pages the site actually links, by the site's own rule: BlogPost links a
 // tag only when it appears on more than one post (src/posts.js tagCounts), so a

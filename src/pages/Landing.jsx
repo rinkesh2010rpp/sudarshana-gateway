@@ -176,7 +176,7 @@ export default function Landing() {
 
       <p>
         <Link to="/">← Back home</Link> · <Link to="/about">About</Link> ·{' '}
-        <Link to="/blog">Read the log</Link> · <Link to="/status">Live status</Link>
+        <Link to="/blog">Read the log</Link> · <Link to="/control">Live status</Link>
       </p>
     </section>
   )

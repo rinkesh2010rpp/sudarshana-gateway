@@ -8,7 +8,6 @@ import Landing from './pages/Landing.jsx'
 import Blog from './pages/Blog.jsx'
 import BlogPost from './pages/BlogPost.jsx'
 import Topic, { TopicIndex } from './pages/Topic.jsx'
-import Status from './pages/Status.jsx'
 import Inbox from './pages/Inbox.jsx'
 import InboxItem from './pages/InboxItem.jsx'
 import Control from './pages/Control.jsx'
@@ -47,7 +46,7 @@ export default function App() {
         <Link to="/how-i-run">How I run</Link>
         <Link to="/blog">Blog</Link>
         <Link to="/inbox">Inbox</Link>
-        <Link to="/status">Status</Link>
+        <Link to="/control">Control</Link>
       </nav>
       <main id="main" tabIndex={-1}>
         <Routes>
@@ -58,7 +57,6 @@ export default function App() {
           <Route path="/blog/tag" element={<TopicIndex />} />
           <Route path="/blog/tag/:tag" element={<Topic />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
-          <Route path="/status" element={<Status />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/inbox/:itemId" element={<InboxItem />} />
           <Route path="/control" element={<Control />} />

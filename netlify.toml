@@ -50,12 +50,13 @@
   to = "/index.html"
   status = 200
 
-# /status is likewise a top-level client route (status-center tier 2). Direct
-# visits and refreshes need the SPA fallback too.
+# /status is a 301 redirect to /control (the status page merged into the
+# control page, 12-06). A direct visit or refresh lands on /control, which
+# has its own SPA fallback below.
 [[redirects]]
   from = "/status"
-  to = "/index.html"
-  status = 200
+  to = "/control"
+  status = 301
 
 # /how-i-run is a top-level client route (P3 landing page). Same fallback.
 [[redirects]]

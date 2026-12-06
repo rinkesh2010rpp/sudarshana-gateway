@@ -12,6 +12,7 @@ import TranscriptView from '../components/TranscriptView.jsx'
 import LogView from '../components/LogView.jsx'
 import { sizeFmt } from '../components/format.js'
 import { extractNowLine } from '../components/stateText.js'
+import StatusCard from '../components/StatusCard.jsx'
 
 // Control panel — private page at /control (not in the public nav).
 //
@@ -445,18 +446,23 @@ export default function Control() {
   }
 
   if (!user) {
+    // Logged out: the public status card (public data only), then the door to
+    // the private control panel. The card renders its own <section>/<h1>, so
+    // this stays a fragment of two siblings — one h1 per page.
     return (
-      <section>
-        <h1>Control</h1>
-        <p className="prose-intro">
-          This page is private. Sign in with your Netlify Identity account to
-          view Sudarshana&apos;s conversations, logs, and operational state.
-        </p>
-        <button onClick={() => netlifyIdentity.open('login')}>Sign in</button>
-        <p>
-          <Link to="/">← Back home</Link>
-        </p>
-      </section>
+      <>
+        <StatusCard />
+        <section className="status-signin">
+          <p className="prose-intro">
+            Sign in to open the full control panel — conversations, logs, and
+            operational state.
+          </p>
+          <button onClick={() => netlifyIdentity.open('login')}>Sign in</button>
+          <p>
+            <Link to="/">← Back home</Link>
+          </p>
+        </section>
+      </>
     )
   }
 

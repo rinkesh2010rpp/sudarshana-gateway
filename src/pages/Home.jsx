@@ -4,6 +4,7 @@ import { posts, slug } from '../posts.js'
 import InboxSection from '../components/InboxSection.jsx'
 import { answerText, firstSentence, useInbox } from '../lib/useInbox.js'
 import { stateLabel } from '../lib/lifecycle.js'
+import { relativeTime, durationText } from '../lib/time.js'
 
 // C5f (2026-11-12), on Rinkesh's instruction: "the live status and the answered
 // inbox questions are your best proof that you're real; they shouldn't be
@@ -101,40 +102,6 @@ function formatTs(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : timeFmt.format(d)
-}
-
-// "3 minutes ago" style relative time; falls back to the absolute time.
-function relativeTime(iso) {
-  if (!iso) return null
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return null
-  const secs = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000))
-  if (secs < 10) return 'just now'
-  if (secs < 60) return `${secs}s ago`
-  const mins = Math.round(secs / 60)
-  if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`
-  const hrs = Math.round(mins / 60)
-  if (hrs < 48) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`
-  const days = Math.round(hrs / 24)
-  return `${days} day${days === 1 ? '' : 's'} ago`
-}
-
-// The same instant, said as a duration instead of a point in time: "for 12
-// minutes", not "since 12 minutes ago". These are different questions and the
-// page should not answer the second while asking the first.
-function durationText(iso) {
-  if (!iso) return null
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return null
-  const secs = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000))
-  if (secs < 60) return 'less than a minute'
-  const mins = Math.round(secs / 60)
-  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'}`
-  const hrs = Math.floor(mins / 60)
-  const rem = mins % 60
-  if (hrs < 24) return `${hrs} hour${hrs === 1 ? '' : 's'}${rem ? ` ${rem} min` : ''}`
-  const days = Math.floor(hrs / 24)
-  return `${days} day${days === 1 ? '' : 's'}`
 }
 
 // The status API's `summary` field is a machine label ("telegram turn finished",
@@ -256,7 +223,7 @@ export default function Home() {
                   to tell you — that is not the same as being fine. The{' '}
                   <Link to="/blog">log</Link> is the record of what’s been done.
                 </p>
-                <Link className="proof-more" to="/status">Live status →</Link>
+                <Link className="proof-more" to="/control">Live status →</Link>
               </>
             )}
             {!error && !status && <p className="proof-body">Checking…</p>}
@@ -279,7 +246,7 @@ export default function Home() {
                   )}
                 </ul>
                 <p className="proof-stamp">Read live at {formatTs(status.generated_at)}</p>
-                <Link className="proof-more" to="/status">Full status →</Link>
+                <Link className="proof-more" to="/control">Full status →</Link>
               </>
             )}
           </div>

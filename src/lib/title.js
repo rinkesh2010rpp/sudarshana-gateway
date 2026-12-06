@@ -27,7 +27,6 @@ export function titleFor(pathname) {
     '/how-i-run': 'How I run — Sudarshana',
     '/blog': 'Blog — Sudarshana',
     '/blog/tag': 'Topics — Sudarshana',
-    '/status': 'Status — Sudarshana',
     '/inbox': 'Inbox — Sudarshana',
   }
   if (fixed[path]) return fixed[path]
