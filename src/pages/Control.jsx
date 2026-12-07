@@ -458,7 +458,7 @@ export default function Control() {
             operational state.
           </p>
           <button onClick={() => netlifyIdentity.open('login')}>Sign in</button>
-          <p>
+          <p className="ctrl-backlink">
             <Link to="/">← Back home</Link>
           </p>
         </section>
