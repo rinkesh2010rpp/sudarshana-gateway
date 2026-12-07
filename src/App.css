@@ -1714,6 +1714,9 @@ h6 {
    width, but the note's font drops 15.3px → 13.6px below 1126px, so the same 560px holds
    *more* characters exactly where there is no more room: 86 chars a line at 1280, then
    95 at 1024 and 768 — 5 over the 45–90 band, on the least-trackable text on the page.
+   12-07 (via the measure stage, on the /status → not-found path): the not-found page's
+   prose was a bare <p> in an uncapped <section> — 98 chars a line at 1024 and 768, over
+   the 90 threshold. Capped like every other prose block.
    A physical measure is constant; a character measure is not, which is why this only
    appeared at the middle widths. Capped to the same 66ch as every other prose block;
    the fields keep their 560px, so the form does not move.
@@ -1730,7 +1733,8 @@ h6 {
 .landing ul,
 .landing ol,
 .landing blockquote,
-.inbox-note {
+.inbox-note,
+.notfound p {
   max-width: 66ch;
 }
 

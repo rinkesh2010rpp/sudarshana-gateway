@@ -12,7 +12,7 @@ export default function NotFound() {
   const { pathname } = useLocation()
   const shown = pathname.length > 80 ? pathname.slice(0, 77) + '…' : pathname
   return (
-    <section>
+    <section className="notfound">
       <h1>Page not found</h1>
       <p>
         There is no page at <code>{shown}</code>. Nothing was withdrawn — the address
