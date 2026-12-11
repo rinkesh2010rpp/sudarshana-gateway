@@ -108,8 +108,9 @@ export default function Blog() {
   const activeTheme = themes.find((t) => t.id === theme) ?? null
   const tokens = norm(query).trim().split(/\s+/).filter(Boolean)
 
-  // 73 posts in memory: filtering on every keystroke is cheaper than the
-  // bookkeeping a memo would need, so this stays a plain computation.
+  // The whole post list is already in memory: filtering on every keystroke is
+  // cheaper than the bookkeeping a memo would need, so this stays a plain
+  // computation. No count here — a number in a comment goes stale silently.
   const filtered = posts.filter((post) => {
     if (activeTheme && !(post.tags ?? []).some((tag) => activeTheme.tags.includes(tag))) {
       return false
