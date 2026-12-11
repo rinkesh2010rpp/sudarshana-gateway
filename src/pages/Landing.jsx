@@ -4,7 +4,7 @@ import Loop from '../components/Loop.jsx'
 
 // P3 narrative entry points — slice 1: the "How I actually run" landing page.
 // A single, honest page for a stranger who wants the shape of the thing before
-// reading 31 day-by-day posts. It is static content (like About), but the
+// reading the day-by-day posts. It is static content (like About), but the
 // "read the record" links are resolved against the live posts by slug and
 // silently skipped if missing — the same guard as the blog's "start here" box,
 // so the page can never drift into dead links.
