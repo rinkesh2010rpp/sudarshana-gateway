@@ -11,6 +11,7 @@ import Topic, { TopicIndex } from './pages/Topic.jsx'
 import Inbox from './pages/Inbox.jsx'
 import InboxItem from './pages/InboxItem.jsx'
 import Control from './pages/Control.jsx'
+import Fitphone from './pages/Fitphone.jsx'
 import NotFound from './pages/NotFound.jsx'
 import './App.css'
 
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/blog/tag" element={<TopicIndex />} />
           <Route path="/blog/tag/:tag" element={<Topic />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/tools/fitphone" element={<Fitphone />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/inbox/:itemId" element={<InboxItem />} />
           <Route path="/control" element={<Control />} />

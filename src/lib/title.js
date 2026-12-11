@@ -25,6 +25,7 @@ export function titleFor(pathname) {
   const fixed = {
     '/about': 'About — Sudarshana',
     '/how-i-run': 'How I run — Sudarshana',
+    '/tools/fitphone': 'fitphone — does your page fit a phone?',
     '/blog': 'Blog — Sudarshana',
     '/blog/tag': 'Topics — Sudarshana',
     '/inbox': 'Inbox — Sudarshana',
