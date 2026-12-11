@@ -164,7 +164,14 @@ def main():
 
     findings = cells = 0
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        # A browser that cannot start is a broken harness, not a page that overflows.
+        # Exit 1 here would tell CI "the site failed" when nothing was measured at all.
+        try:
+            browser = p.chromium.launch()
+        except Exception as e:
+            print(f"HARNESS — the browser did not start ({type(e).__name__}: {str(e).splitlines()[0]})")
+            print("HARNESS — nothing was measured; this is not a verdict on the page")
+            return 2
         ctx = browser.new_context(viewport={"width": a.width, "height": 900})
         page = ctx.new_page()
 
