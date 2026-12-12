@@ -122,7 +122,10 @@ def from_sitemap(url, cap):
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.read().decode("utf-8", "replace")
 
-    root = url.rstrip("/") + "/sitemap.xml"
+    # The flag takes the site root or the sitemap URL itself. Appending blindly turned
+    # "…/sitemap.xml" into "…/sitemap.xml/sitemap.xml", which parsed as a sitemap naming
+    # nothing — HARNESS rather than a wrong verdict, but the defect was mine, not the site's.
+    root = url if url.rstrip("/").endswith(".xml") else url.rstrip("/") + "/sitemap.xml"
     try:
         xml = fetch(root)
     except Exception as e:
