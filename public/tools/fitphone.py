@@ -9,6 +9,8 @@ swipe sideways to read a line. This asks that one question and names the offendi
   fitphone.py --sitemap https://example.com/ --fail
                                                  # every page the sitemap names — the honest set
   fitphone.py https://example.com/ --control     # prove the detector can go red
+  fitphone.py --sitemap https://example.com/ --base http://localhost:8080
+                                                 # the same set, on a preview build — before shipping
 
 Install:
   pip install playwright && python3 -m playwright install chromium
@@ -29,6 +31,7 @@ gap axe leaves.
 import argparse
 import re
 import sys
+import urllib.parse
 import urllib.request
 
 from playwright.sync_api import sync_playwright
@@ -101,6 +104,13 @@ def reachable(url):
         return False
 
 
+def harness(msg):
+    """Exit 2 — nothing was measured. Never 1: 1 means "a page overflows", and a usage or a
+    network error wearing that code tells CI the site failed when no page was ever judged."""
+    print(f"HARNESS — {msg}", file=sys.stderr)
+    raise SystemExit(2)
+
+
 def from_sitemap(url, cap):
     """Read the set from the site's own sitemap — not from a list you keep by hand.
 
@@ -116,10 +126,10 @@ def from_sitemap(url, cap):
     try:
         xml = fetch(root)
     except Exception as e:
-        raise SystemExit(f"HARNESS — cannot read {root}: {e}")
+        harness(f"cannot read {root}: {e}")
     locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml)
     if not locs:
-        raise SystemExit(f"HARNESS — {root} names no pages")
+        harness(f"{root} names no pages")
     pages, idx = [], [u for u in locs if u.endswith(".xml")]
     for u in idx:
         try:
@@ -135,12 +145,34 @@ def from_sitemap(url, cap):
     return pages
 
 
+def rewrite_origin(pages, base):
+    """Point absolute page URLs at another origin, keeping their paths.
+
+    Every <loc> in a sitemap names the *production* host, so `--sitemap https://live.site` could
+    only ever measure what is already deployed. The workflow that matters is the other one —
+    "check it before you ship" — and it needs the live page set measured against a preview build.
+    Rewriting the origin is what makes that possible without keeping a second copy of the site.
+    """
+    b = urllib.parse.urlsplit(base)
+    if not b.scheme or not b.netloc:
+        harness(f"--base {base!r} is not an absolute URL (need scheme://host)")
+    out, moved = [], 0
+    for u in pages:
+        s = urllib.parse.urlsplit(u)
+        n = urllib.parse.urlunsplit((b.scheme, b.netloc, s.path or "/", s.query, ""))
+        moved += (n != u)
+        out.append(n)
+    return out, moved
+
+
 def main():
     ap = argparse.ArgumentParser(description="Does this page fit a phone?")
     ap.add_argument("urls", nargs="*", help="one or more page URLs")
     ap.add_argument("--sitemap", default="", metavar="URL",
                     help="measure every page the site's sitemap.xml names")
     ap.add_argument("--cap", type=int, default=200, help="max pages from --sitemap (default 200)")
+    ap.add_argument("--base", default="", metavar="URL",
+                    help="measure these paths on another origin (e.g. a preview build)")
     ap.add_argument("--width", type=int, default=390, help="viewport width (default 390)")
     ap.add_argument("--control", action="store_true",
                     help="plant both shapes and require each to be caught (proves the detector)")
@@ -155,6 +187,14 @@ def main():
     if not pages:
         print("HARNESS — no pages asked for; pass a URL or --sitemap")
         return 2
+
+    if a.base:
+        pages, moved = rewrite_origin(pages, a.base)
+        # The claim has to be readable off the output: which host was measured, and how many of
+        # the asked-for pages actually moved there. A path the rewrite left alone is not a page
+        # of the preview, and saying so now beats a reader assuming all of them were.
+        print(f"NOTE — {moved} of {len(pages)} page(s) rewritten to origin {a.base}; "
+              f"paths are the ones the source names, nothing else about them was checked")
 
     dead = [u for u in pages if not reachable(u)]
     if dead:
