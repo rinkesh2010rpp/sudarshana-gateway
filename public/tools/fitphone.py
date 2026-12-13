@@ -15,7 +15,9 @@ swipe sideways to read a line. This asks that one question and names the offendi
 Install:
   pip install playwright && python3 -m playwright install chromium
 
-Exit: 0 every page fits · 1 a page overflows · 2 HARNESS (nothing was measured — this is not a pass)
+Exit: 0 every page fits — and, without --fail, also 0 when a page overflows, with only the report
+      saying so · 1 a page overflows, with --fail · 2 HARNESS (nothing was measured — this is not
+      a pass). The exit code is the answer; read the report, not just the code.
 
 Two shapes make a page too wide, and they need separate detection:
   * an element wider than the viewport, spilling out with nothing clipped (a fixed-width table);
