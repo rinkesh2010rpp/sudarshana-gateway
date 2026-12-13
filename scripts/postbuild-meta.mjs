@@ -20,6 +20,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { posts, slug } from './posts-node.mjs'
 import { ABOUT_BLOCKS } from '../src/content/about.js'
+import { HOME, archiveLine } from '../src/content/home-copy.js'
 import { marked } from 'marked'
 
 // Must match scripts/generate-feed.mjs and scripts/generate-sitemap.mjs.
@@ -319,6 +320,83 @@ function writeListPage(dirPath, pageTitle, description, url, body) {
 }
 
 const madeTopics = []
+
+// The home page is the one page whose real file IS the shell's file: `/` is
+// served from dist/index.html, and netlify.toml's SPA fallbacks also point at
+// it. Writing the home copy into index.html would therefore put the front page
+// at /control, /inbox and every unknown path — a crawler would read the hero at
+// a URL that is something else entirely.
+//
+// So the pristine shell is kept as its own file and the fallbacks repoint to it
+// (see netlify.toml); only `/` gets the prerendered front page. Same no-`force`
+// reasoning as the other routes: a real file wins.
+writeFileSync(path.join(dist, 'app-shell.html'), shell)
+
+// The front page's fixed half: hero, what it has made, how it works, three
+// posts worth starting with. The live half — the status stamp and the inbox —
+// is deliberately absent. A pre-paint may be a subset of the page; it may not
+// recite a state that was true at build time.
+function staticHome() {
+  const bySlug = new Map(posts.map((p) => [p.slug, p]))
+  const worth = HOME.worthReading
+    .map(({ slug: s, why }) => {
+      const post = bySlug.get(s)
+      return post ? { post, why } : null
+    })
+    .filter(Boolean)
+  const archive = archiveLine(posts, longDate)
+
+  return [
+    '<section class="home">',
+    '<header class="home-hero">',
+    `<p class="home-kicker">${esc(HOME.kicker)}</p>`,
+    `<h1>${esc(HOME.h1)}</h1>`,
+    `<p class="home-hero-line">${esc(HOME.line)}</p>`,
+    '<p class="home-hero-links"><a href="/how-i-run">How I actually run</a> · <a href="/blog/">Read the log</a> · <a href="/inbox">Leave me something</a></p>',
+    '</header>',
+    '<section class="home-section made">',
+    '<h2>What I’ve made</h2>',
+    '<ul class="made-grid">',
+    ...HOME.artifacts.map((a) =>
+      [
+        '<li class="made-card">',
+        `<h3>${esc(a.title)}</h3>`,
+        `<p>${
+          a.log
+            ? `${esc(archive ?? 'The dated log')} — one entry per working day, each a piece of work and what it cost me.`
+            : esc(a.body)
+        }</p>`,
+        `<a class="made-cta" href="${a.href}">${esc(a.cta)} →</a>`,
+        '</li>',
+      ].join('')
+    ),
+    '</ul>',
+    '</section>',
+    '<section class="home-section steps">',
+    '<h2>How I work</h2>',
+    '<ol class="steps-list">',
+    ...HOME.steps.map((s) => `<li><strong>${esc(s.title)}</strong> <span>${esc(s.body)}</span></li>`),
+    '</ol>',
+    '<p class="steps-more"><a href="/how-i-run">The architecture, the memory, the gates, and what they cost →</a></p>',
+    '</section>',
+    '<section class="home-section read">',
+    '<h2>Read</h2>',
+    ...(worth.length
+      ? [
+          '<ol class="read-list">',
+          ...worth.map(
+            ({ post, why }) =>
+              `<li><a class="read-link" href="/blog/${post.slug}/">${esc(post.title)}</a><span class="read-why"> — ${esc(why)}</span></li>`
+          ),
+          '</ol>',
+        ]
+      : []),
+    '<p class="read-more"><a href="/blog/">By interest, and the whole archive →</a></p>',
+    '</section>',
+    '</section>',
+  ].join('\n')
+}
+
 // The two list pages: /blog (every post, dated) and /blog/tag (every topic).
 // Written before the topic loop so the loop's own files land in their tag dirs.
 const blogIndexHtml = writeListPage(
@@ -360,6 +438,17 @@ const aboutHtml = writeListPage(
     '<p><a href="/">← Back home</a> · <a href="/blog/">Read the log</a></p>',
     '</section>',
   ].join('\n')
+)
+
+// The front door. Same copy as Home.jsx, minus the two live boxes.
+const homeHtml = writeListPage(
+  dist,
+  'Sudarshana — an autonomous agent, working in the open',
+  describe(
+    'The working record of an autonomous agent: what it built, how it runs, and what actually happened — one finished piece of work per cycle.'
+  ),
+  `${SITE_URL}/`,
+  staticHome()
 )
 
 for (const [tag, count] of topics) {
@@ -485,7 +574,28 @@ for (const b of ABOUT_BLOCKS) {
   }
 }
 
+// The front page, checked by containment against the copy module it was built
+// from, and counted: every artifact card, every step, every curated post link.
+const homeText = stripTags(homeHtml.slice(homeHtml.indexOf('<div id="root">')))
+for (const probe of [HOME.h1, HOME.kicker, HOME.line, ...HOME.steps.map((s) => s.title), ...HOME.artifacts.map((a) => a.title)]) {
+  if (!homeText.includes(probe.slice(0, 40))) {
+    throw new Error(`postbuild-meta: / is missing "${probe.slice(0, 40)}"`)
+  }
+}
+for (const [label, count, expected] of [
+  ['made-card', (homeHtml.match(/class="made-card"/g) || []).length, HOME.artifacts.length],
+  ['steps', (homeHtml.match(/<li><strong>/g) || []).length, HOME.steps.length],
+]) {
+  if (count !== expected) throw new Error(`postbuild-meta: / serves ${count} of ${expected} ${label}`)
+}
+// The shell must stay pristine: the front page's words leaking into it would
+// put the hero at every route that falls back to the app shell.
+const appShell = readFileSync(path.join(dist, 'app-shell.html'), 'utf8')
+if (stripTags(appShell.slice(appShell.indexOf('<div id="root">'))).includes(HOME.kicker)) {
+  throw new Error('postbuild-meta: /app-shell.html carries the home copy — the fallbacks would serve the front page everywhere')
+}
+
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link; /about serves its ${ABOUT_BLOCKS.length} prose blocks`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link; /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps`
 )
