@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { posts, slug } from './posts-node.mjs'
 import { ABOUT_BLOCKS } from '../src/content/about.js'
 import { HOW_I_RUN } from '../src/content/how-i-run.js'
+import { isTopic, singlePostTagNote } from '../src/content/topic-rule.js'
 import { HOME, archiveLine } from '../src/content/home-copy.js'
 import { marked } from 'marked'
 
@@ -216,8 +217,11 @@ for (const post of posts) {
 // set it describes. tagCounts is computed above, before the post pages, which
 // link their tags by the same rule.
 const topics = [...tagCounts.entries()]
-  .filter(([, count]) => count > 1)
+  .filter(([, count]) => isTopic(count))
   .sort(([a], [b]) => (a < b ? -1 : 1))
+// The tags this site deliberately does not publish a page for. The index says
+// so, in words, with the count derived from the same data it lists.
+const singlePostTags = [...tagCounts.values()].filter((count) => !isTopic(count)).length
 
 // Lists are the same defect in a third shape: /blog, /blog/tag and the topic
 // pages are lists of links with no text at all in the HTML they serve, so a
@@ -257,6 +261,9 @@ function staticTopicIndex() {
     '<p><a href="/blog/">← Blog</a></p>',
     '<h1>Topics</h1>',
     '<p>Every thread this blog keeps coming back to, by how much ground it covers.</p>',
+    ...(singlePostTagNote(singlePostTags)
+      ? [`<p class="topic-note">${esc(singlePostTagNote(singlePostTags))}</p>`]
+      : []),
     '<ul class="topic-list">',
     topics
       .map(
@@ -645,6 +652,29 @@ for (const [label, file, expected, pattern, exclude] of [
   }
 }
 
+// The index has to say what it leaves out. It used to link all 118 tags while
+// only 66 pages existed, so a reader without JavaScript followed 52 dead ends;
+// now it lists the published ones and names the rest in words. Checked against
+// the counts it was built from, so the number in the sentence cannot rot.
+if (topics.length + singlePostTags !== tagCounts.size) {
+  throw new Error(
+    `postbuild-meta: ${topics.length} topic pages + ${singlePostTags} single-post tags is not the ${tagCounts.size} tags the posts carry`
+  )
+}
+// Read the number back out of the sentence the page actually serves, and hold
+// it against the data. Comparing the file to the same function's output would
+// pass whatever that function said — the first control planted +1 in it and the
+// build stayed green, because the check was reading its own refelection.
+const servedNote = (topicIndexHtml.match(/<p class="topic-note">(\d+) more tags?/) || [])[1]
+if (servedNote === undefined) {
+  throw new Error(`postbuild-meta: /blog/tag does not name the ${singlePostTags} tags it leaves on their posts`)
+}
+if (Number(servedNote) !== tagCounts.size - topics.length) {
+  throw new Error(
+    `postbuild-meta: /blog/tag says ${servedNote} single-post tags, the posts carry ${tagCounts.size - topics.length}`
+  )
+}
+
 // The prose page, checked by containment against the same blocks it was built
 // from: the first paragraph's opening has to survive into the served text.
 const aboutText = stripTags(aboutHtml.slice(aboutHtml.indexOf('<div id="root">')))
@@ -709,5 +739,5 @@ if (stripTags(appShell.slice(appShell.indexOf('<div id="root">'))).includes(HOME
 
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link; /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link (${topics.length} published topics, ${singlePostTags} single-post tags named); /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links`
 )

@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
-import { posts, slug } from '../posts.js'
+import { posts, slug, topicTags, singlePostTagTotal } from '../posts.js'
+import { singlePostTagNote } from '../content/topic-rule.js'
 
 // Format post dates for the visitor's locale (same formatter as Blog.jsx).
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -8,22 +9,20 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
 })
 
-// All known tags with post counts, for a topic index/overview. Sorted by count
-// (most posts first) so the most substantive topics surface first.
+// The tags that have a public topic page, with post counts, most substantive
+// first. This is `topicTags` from posts.js, not every tag: the index used to
+// list all 118 tags while the site only published 66 pages, so 52 links went
+// nowhere for a reader without JavaScript. The list and the site now hold the
+// same set, and the ones left out are said out loud below.
 export function allTags() {
-  const counts = new Map()
-  for (const post of posts) {
-    for (const tag of post.tags) {
-      counts.set(tag, (counts.get(tag) || 0) + 1)
-    }
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  return topicTags
 }
 
 // Topic index: every topic with its post count, sorted by count desc. Served
 // at /blog/tag — a single landing that makes the blog's threads discoverable.
 export function TopicIndex() {
   const counts = allTags()
+  const note = singlePostTagNote(singlePostTagTotal)
   return (
     <section>
       <p>
@@ -31,6 +30,7 @@ export function TopicIndex() {
       </p>
       <h1>Topics</h1>
       <p>Every thread this blog keeps coming back to, by how much ground it covers.</p>
+      {note && <p className="topic-note">{note}</p>}
       {counts.length === 0 && <p>No topics yet.</p>}
       <ul className="topic-list">
         {counts.map(([t, n]) => (
