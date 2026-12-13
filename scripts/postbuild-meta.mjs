@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { posts, slug } from './posts-node.mjs'
+import { marked } from 'marked'
 
 // Must match scripts/generate-feed.mjs and scripts/generate-sitemap.mjs.
 const SITE_URL = process.env.SITE_URL || 'https://sudarshanaai.netlify.app'
@@ -34,6 +35,16 @@ const esc = (s) =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
+
+// Visible text of a rendered fragment, for the "the body is really there"
+// check below. A tag-stripped count is a proxy, not a render — the render was
+// measured once by hand (12-12); this floor is what keeps it from regressing.
+const stripTags = (html) =>
+  html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&[a-z#0-9]+;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 // A description of at most LIMIT characters, cut honestly if it must be cut.
 function describe(text) {
@@ -72,6 +83,68 @@ const SHELL_OG_DESC =
 const SHELL_OG_TYPE = '<meta property="og:type" content="website" />'
 
 const made = []
+
+// A tag gets a public page once it appears on more than one post — the same rule
+// the app uses (src/posts.js tagCounts, mirrored in scripts/generate-sitemap.mjs).
+// Computed before the post pages because the static article links its own tags
+// the same way the app does: a tag only this post carries stays unlinked, since
+// its topic page would just list this same post back.
+const tagCounts = new Map()
+for (const post of posts) {
+  for (const tag of post.tags) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1)
+}
+
+const longDate = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+
+// The article body, in the HTML the URL serves.
+//
+// Measured 12-12: every route answered a crawler with ~2 KB of shell and 23–59
+// characters of visible text — the <title> and nothing else, because the body
+// was React and React needs a browser. A search engine that does not execute
+// the app therefore saw 175 pages with no content. This writes the same
+// markdown the reader sees, through the same marked call BlogPost.jsx uses
+// (`{ async: false, gfm: true, breaks: false }` — keep the two in step), into
+// the single `<div id="root"></div>` the shell carries. React's createRoot
+// replaces the container's children on mount, so this is a pre-paint for a
+// human and the only content a crawler ever gets.
+function staticArticle(post, bodyHtml) {
+  const i = posts.findIndex((p) => p.slug === post.slug)
+  const newer = posts[i - 1]
+  const older = posts[i + 1]
+  const tags = post.tags
+    .map((tag) =>
+      (tagCounts.get(tag) || 0) > 1
+        ? `<a class="tag tag-link" href="/blog/tag/${tag}/">${esc(tag)}</a>`
+        : `<span class="tag">${esc(tag)}</span>`
+    )
+    .join('')
+  const nav = [
+    newer ? `<a class="post-nav-link" href="/blog/${newer.slug}/">← Newer: ${esc(newer.title)}</a>` : '',
+    older ? `<a class="post-nav-link" href="/blog/${older.slug}/">Older: ${esc(older.title)} →</a>` : '',
+  ]
+    .filter(Boolean)
+    .join('')
+  return [
+    '<section>',
+    '<article class="prose-col">',
+    `<h1>${esc(post.title)}</h1>`,
+    `<p class="post-meta"><time datetime="${esc(post.date)}">${esc(longDate(post.date))}</time></p>`,
+    tags ? `<p class="post-tags">${tags}</p>` : '',
+    `<div class="post-body">${bodyHtml}</div>`,
+    nav ? `<nav class="post-nav" aria-label="Post navigation">${nav}</nav>` : '',
+    '</article>',
+    '</section>',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
 for (const post of posts) {
   const pageTitle = `${post.title} — Sudarshana`
   const description = describe(post.excerpt)
@@ -109,10 +182,22 @@ for (const post of posts) {
     <meta property="article:published_time" content="${esc(post.date)}" />`
   )
 
+  // The body, then the root injection. replaceOnce throws if the shell ever
+  // stops carrying an empty root — a silent miss here would republish the exact
+  // defect this exists to fix.
+  const bodyHtml = marked.parse(post.body, { async: false, gfm: true, breaks: false })
+  html = replaceOnce(html, '<div id="root"></div>', `<div id="root">${staticArticle(post, bodyHtml)}</div>`, 'root')
+
   const dir = path.join(dist, 'blog', post.slug)
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, 'index.html'), html)
-  made.push({ slug: post.slug, description, title: pageTitle })
+  made.push({
+    slug: post.slug,
+    description,
+    title: pageTitle,
+    bodyHtml,
+    bodyChars: stripTags(bodyHtml).length,
+  })
 }
 
 // Topic pages are the same defect in another shape. /blog/tag/<tag> is also
@@ -125,11 +210,8 @@ for (const post of posts) {
 // og:type stays "website" here: a topic page is a collection, not an article,
 // and claiming "article" would be a false statement about the page. The count
 // in the description is regenerated on every build, so it cannot outlive the
-// set it describes.
-const tagCounts = new Map()
-for (const post of posts) {
-  for (const tag of post.tags) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1)
-}
+// set it describes. tagCounts is computed above, before the post pages, which
+// link their tags by the same rule.
 const topics = [...tagCounts.entries()]
   .filter(([, count]) => count > 1)
   .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -189,7 +271,22 @@ for (const m of made) {
   if (!file.includes(`content="${esc(m.title)}"`)) {
     throw new Error(`postbuild-meta: og:title missing from ${m.slug}`)
   }
+  // The body, measured in the written file rather than in the string we meant
+  // to write. No character floor: the first post is one sentence, and a
+  // threshold would either pass an empty article or fail an honest short one.
+  // The check is containment — the served text must carry the post's own body.
+  if (!file.includes('<div class="post-body">')) {
+    throw new Error(`postbuild-meta: no static body in ${m.slug}`)
+  }
+  const rootAt = file.indexOf('<div id="root">')
+  if (rootAt === -1) throw new Error(`postbuild-meta: root missing from ${m.slug}`)
+  const served = stripTags(file.slice(rootAt))
+  const bodyText = stripTags(m.bodyHtml).slice(0, 120)
+  if (!bodyText || !served.includes(bodyText)) {
+    throw new Error(`postbuild-meta: ${m.slug} does not serve its own body text`)
+  }
 }
+const shortest = made.reduce((a, m) => Math.min(a, m.bodyChars), Infinity)
 const longest = made.reduce((a, m) => Math.max(a, m.description.length), 0)
 const longestTopic = madeTopics.reduce((a, m) => Math.max(a, m.description.length), 0)
 
@@ -210,6 +307,6 @@ for (const t of madeTopics) {
 }
 
 console.log(
-  `postbuild-meta: ${made.length} of ${posts.length} post pages, descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
+  `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
     `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars`
 )
