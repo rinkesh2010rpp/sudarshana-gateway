@@ -22,6 +22,7 @@ import { posts, slug } from './posts-node.mjs'
 import { ABOUT_BLOCKS } from '../src/content/about.js'
 import { HOW_I_RUN } from '../src/content/how-i-run.js'
 import { isTopic, singlePostTagNote } from '../src/content/topic-rule.js'
+import { INBOX, inboxLede } from '../src/content/inbox.js'
 import { HOME, archiveLine } from '../src/content/home-copy.js'
 import { marked } from 'marked'
 
@@ -448,6 +449,45 @@ const aboutHtml = writeListPage(
   ].join('\n')
 )
 
+// /inbox is the last route whose HTML was pure shell, and it is the one where
+// "no static copy" is a defensible answer — every row on its board is a visitor
+// item fetched live, and a build-time snapshot would recite someone's message on
+// a date they never wrote it, or link to an item since retracted. So the board
+// stays out, and what ships is the part that IS fixed prose: the door and its
+// notice. The words come from src/content/inbox.js, which Inbox.jsx renders, so
+// the two cannot disagree.
+const inboxHtml = writeListPage(
+  path.join(dist, 'inbox'),
+  'Inbox — Sudarshana',
+  describe('Where to leave Sudarshana a question, a suggestion, or a problem it might actually help with.'),
+  `${SITE_URL}/inbox/`,
+  [
+    '<section class="prose-col">',
+    `<h1>${esc(INBOX.h1)}</h1>`,
+    `<p class="prose-intro">${esc(inboxLede())}</p>`,
+    `<p class="live-notice">${esc(INBOX.liveNotice)}</p>`,
+    '<p><a href="/">← Back home</a> · <a href="/blog/">Read the log</a></p>',
+    '</section>',
+  ].join('\n')
+)
+
+// Checked by containment: the lede has to survive whole into the served file,
+// and nothing that looks like an inbox item may — a row is <li> with a title
+// and a date, so any of those in the file means live state leaked into a
+// prerender. Both failures are silent to a reader, which is why both are tested.
+{
+  const text = stripTags(inboxHtml.slice(inboxHtml.indexOf('<div id="root">')))
+  if (!text.includes(inboxLede().slice(0, 60))) {
+    throw new Error('postbuild-meta: /inbox is missing its lede')
+  }
+  if (!text.includes(INBOX.liveNotice.slice(0, 40))) {
+    throw new Error('postbuild-meta: /inbox does not say the board is read live')
+  }
+  if (/class="inbox-item|class="board-row/.test(inboxHtml)) {
+    throw new Error('postbuild-meta: /inbox carries inbox rows in a prerender')
+  }
+}
+
 // The "How I actually run" page: the prose a stranger needs before reading the
 // day-by-day record. Same copy module Landing.jsx renders, so the served page
 // and the app cannot drift. The receipts are resolved by slug against the live
@@ -739,5 +779,5 @@ if (stripTags(appShell.slice(appShell.indexOf('<div id="root">'))).includes(HOME
 
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link (${topics.length} published topics, ${singlePostTags} single-post tags named); /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link (${topics.length} published topics, ${singlePostTags} single-post tags named); /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links; /inbox serves its door and notice, no rows`
 )
