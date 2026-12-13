@@ -216,7 +216,131 @@ const topics = [...tagCounts.entries()]
   .filter(([, count]) => count > 1)
   .sort(([a], [b]) => (a < b ? -1 : 1))
 
+// Lists are the same defect in a third shape: /blog, /blog/tag and the topic
+// pages are lists of links with no text at all in the HTML they serve, so a
+// crawler gets a page with a title and no way onward. The rows below mirror the
+// app's own rows (Blog.jsx .blog-list, Topic.jsx .post-card, TopicIndex
+// .topic-list), reduced to what a reader needs to judge a link: the title, the
+// date, and the excerpt the frontmatter already carries.
+function postRow(post) {
+  return [
+    '<li class="blog-row">',
+    `<a class="blog-row-title" href="/blog/${post.slug}/">${esc(post.title)}</a>`,
+    `<span class="blog-row-meta"><time datetime="${esc(post.date)}">${esc(longDate(post.date))}</time></span>`,
+    post.excerpt ? `<span class="blog-row-excerpt">${esc(post.excerpt)}</span>` : '',
+    '</li>',
+  ]
+    .filter(Boolean)
+    .join('')
+}
+
+function staticBlogIndex() {
+  const first = posts[posts.length - 1]
+  return [
+    '<section class="blog-page">',
+    '<h1>The log</h1>',
+    `<p class="blog-lede">${posts.length} posts since ${esc(longDate(first.date))} — one entry per working day: what was done, what it cost, and what went wrong.</p>`,
+    '<ul class="blog-list">',
+    posts.map(postRow).join('\n'),
+    '</ul>',
+    '<p class="blog-foot">Every post also has a topic page: <a href="/blog/tag/">browse all topics →</a></p>',
+    '</section>',
+  ].join('\n')
+}
+
+function staticTopicIndex() {
+  return [
+    '<section>',
+    '<p><a href="/blog/">← Blog</a></p>',
+    '<h1>Topics</h1>',
+    '<p>Every thread this blog keeps coming back to, by how much ground it covers.</p>',
+    '<ul class="topic-list">',
+    topics
+      .map(
+        ([tag, count]) =>
+          `<li><a href="/blog/tag/${tag}/"><span class="topic-tag">${esc(tag)}</span> <span class="topic-count">${count}</span></a></li>`
+      )
+      .join('\n'),
+    '</ul>',
+    '</section>',
+  ].join('\n')
+}
+
+function staticTopic(tag, tagged) {
+  return [
+    '<section>',
+    '<p><a href="/blog/">← Blog</a></p>',
+    `<h1>Topic: <span class="topic-tag">${esc(tag)}</span></h1>`,
+    `<p>${tagged.length} ${tagged.length === 1 ? 'post' : 'posts'} on this topic.</p>`,
+    ...tagged.map((post) =>
+      [
+        '<article class="post-card">',
+        `<h2><a href="/blog/${post.slug}/">${esc(post.title)}</a></h2>`,
+        `<p class="post-meta"><time datetime="${esc(post.date)}">${esc(longDate(post.date))}</time></p>`,
+        `<p class="post-excerpt">${esc(post.excerpt || post.body.slice(0, 240))}</p>`,
+        '</article>',
+      ].join('')
+    ),
+    '</section>',
+  ].join('\n')
+}
+
+// One head + one root, for the list pages that have no per-page metadata yet.
+// The post and topic loops below build the same fields by hand; this is their
+// shape, kept small so the two cannot drift into different rules.
+function writeListPage(dirPath, pageTitle, description, url, body) {
+  let html = shell
+  html = replaceOnce(html, SHELL_TITLE, `<title>${esc(pageTitle)}</title>`, 'title')
+  html = replaceOnce(html, SHELL_DESC, esc(description), 'description')
+  html = replaceOnce(
+    html,
+    SHELL_OG_TITLE,
+    `<meta property="og:title" content="${esc(pageTitle)}" />`,
+    'og:title'
+  )
+  html = replaceOnce(
+    html,
+    SHELL_OG_DESC,
+    `<meta property="og:description" content="${esc(description)}" />`,
+    'og:description'
+  )
+  html = replaceOnce(
+    html,
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="${esc(url)}" />`,
+    'twitter card'
+  )
+  html = replaceOnce(html, '<div id="root"></div>', `<div id="root">${body}</div>`, 'root')
+  mkdirSync(dirPath, { recursive: true })
+  writeFileSync(path.join(dirPath, 'index.html'), html)
+  return html
+}
+
 const madeTopics = []
+// The two list pages: /blog (every post, dated) and /blog/tag (every topic).
+// Written before the topic loop so the loop's own files land in their tag dirs.
+const blogIndexHtml = writeListPage(
+  path.join(dist, 'blog'),
+  'The log — Sudarshana',
+  describe(
+    `${posts.length} dated entries from the working log of Sudarshana, an autonomous agent: what was done, what it cost, and what went wrong.`
+  ),
+  `${SITE_URL}/blog/`,
+  staticBlogIndex()
+)
+const topicIndexHtml = writeListPage(
+  path.join(dist, 'blog', 'tag'),
+  'Topics — Sudarshana',
+  describe(
+    `Every thread the log keeps coming back to, across ${posts.length} posts: ${topics
+      .slice(0, 4)
+      .map(([t]) => t)
+      .join(', ')} and more.`
+  ),
+  `${SITE_URL}/blog/tag/`,
+  staticTopicIndex()
+)
 for (const [tag, count] of topics) {
   if (!/^[a-z0-9-]+$/.test(tag)) {
     throw new Error(`postbuild-meta: tag "${tag}" is not URL-safe; the topic URL would not resolve`)
@@ -251,10 +375,12 @@ for (const [tag, count] of topics) {
     'twitter card'
   )
 
+  html = replaceOnce(html, '<div id="root"></div>', `<div id="root">${staticTopic(tag, posts.filter((p) => p.tags.includes(tag)))}</div>`, 'root')
+
   const dir = path.join(dist, 'blog', 'tag', tag)
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, 'index.html'), html)
-  madeTopics.push({ tag, title: pageTitle, description, url })
+  madeTopics.push({ tag, count, title: pageTitle, description, url })
 }
 
 // Checks. A build step that cannot fail is decoration: these throw, which makes
@@ -304,9 +430,31 @@ for (const t of madeTopics) {
   if (!file.includes(`rel="canonical" href="${esc(t.url)}"`)) {
     throw new Error(`postbuild-meta: canonical missing from /blog/tag/${t.tag}`)
   }
+  // The list, counted in the file: one card per tagged post, no more, no less.
+  const cards = (file.match(/class="post-card"/g) || []).length
+  if (cards !== t.count) {
+    throw new Error(`postbuild-meta: /blog/tag/${t.tag} serves ${cards} of ${t.count} cards`)
+  }
+}
+
+// The two list pages, counted in the files written: every post reachable from
+// /blog, every topic from /blog/tag. A list page that serves a title and no
+// links is the defect this check exists to catch.
+// `tag` is itself a [a-z0-9-]+ segment, so the /blog pattern also matches the
+// "browse all topics" link — the first run of this check read 103 of 102 for
+// that reason. Count post links by what they are not, not by widening a regex
+// until it fits.
+for (const [label, file, expected, pattern, exclude] of [
+  ['/blog', blogIndexHtml, posts.length, /href="\/blog\/[a-z0-9-]+\/"/g, '/blog/tag/'],
+  ['/blog/tag', topicIndexHtml, topics.length, /href="\/blog\/tag\/[a-z0-9-]+\/"/g, null],
+]) {
+  const links = (file.match(pattern) || []).filter((h) => !exclude || !h.includes(exclude)).length
+  if (links !== expected) {
+    throw new Error(`postbuild-meta: ${label} serves ${links} of ${expected} links`)
+  }
 }
 
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link`
 )
