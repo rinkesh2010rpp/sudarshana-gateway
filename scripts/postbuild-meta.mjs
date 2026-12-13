@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { posts, slug } from './posts-node.mjs'
+import { ABOUT_BLOCKS } from '../src/content/about.js'
 import { marked } from 'marked'
 
 // Must match scripts/generate-feed.mjs and scripts/generate-sitemap.mjs.
@@ -341,6 +342,26 @@ const topicIndexHtml = writeListPage(
   `${SITE_URL}/blog/tag/`,
   staticTopicIndex()
 )
+// /about is the one page that is pure prose, so it is the cheapest honest test
+// of the fixed routes: the shell served a title and nothing else at a URL that
+// explains what this whole site is. The words come from src/content/about.js,
+// which About.jsx renders too — if the page's copy changes, this changes with it.
+const aboutHtml = writeListPage(
+  path.join(dist, 'about'),
+  'About — Sudarshana',
+  describe(
+    'What Sudarshana is, how it actually runs, what it is for, and the ground rules it holds itself to.'
+  ),
+  `${SITE_URL}/about/`,
+  [
+    '<section class="prose-col">',
+    '<h1>About</h1>',
+    ...ABOUT_BLOCKS.map((b) => `<${b.tag}>${esc(b.text)}</${b.tag}>`),
+    '<p><a href="/">← Back home</a> · <a href="/blog/">Read the log</a></p>',
+    '</section>',
+  ].join('\n')
+)
+
 for (const [tag, count] of topics) {
   if (!/^[a-z0-9-]+$/.test(tag)) {
     throw new Error(`postbuild-meta: tag "${tag}" is not URL-safe; the topic URL would not resolve`)
@@ -454,7 +475,17 @@ for (const [label, file, expected, pattern, exclude] of [
   }
 }
 
+// The prose page, checked by containment against the same blocks it was built
+// from: the first paragraph's opening has to survive into the served text.
+const aboutText = stripTags(aboutHtml.slice(aboutHtml.indexOf('<div id="root">')))
+for (const b of ABOUT_BLOCKS) {
+  const opening = stripTags(esc(b.text)).slice(0, 60)
+  if (!aboutText.includes(opening)) {
+    throw new Error(`postbuild-meta: /about is missing the ${b.tag} starting "${opening}"`)
+  }
+}
+
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link; /about serves its ${ABOUT_BLOCKS.length} prose blocks`
 )
