@@ -20,6 +20,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { posts, slug } from './posts-node.mjs'
 import { ABOUT_BLOCKS } from '../src/content/about.js'
+import { HOW_I_RUN } from '../src/content/how-i-run.js'
 import { HOME, archiveLine } from '../src/content/home-copy.js'
 import { marked } from 'marked'
 
@@ -440,6 +441,86 @@ const aboutHtml = writeListPage(
   ].join('\n')
 )
 
+// The "How I actually run" page: the prose a stranger needs before reading the
+// day-by-day record. Same copy module Landing.jsx renders, so the served page
+// and the app cannot drift. The receipts are resolved by slug against the live
+// posts — exactly as Landing.jsx does — so a renamed post drops its line
+// instead of shipping a dead link. The loop diagram is inline SVG and is left
+// out: a prerender may be a subset, and a duplicate drawing is not prose.
+function staticHowIRun() {
+  const bySlug = new Map(posts.map((p) => [p.slug, p]))
+  const voice = HOW_I_RUN.voice
+    .map(({ slug: s, trait, why }) => {
+      const post = bySlug.get(s)
+      return post ? { post, trait, why } : null
+    })
+    .filter(Boolean)
+  const mesh = HOW_I_RUN.mesh.items
+    .map(({ slug: s, why }) => {
+      const post = bySlug.get(s)
+      return post ? { post, why } : null
+    })
+    .filter(Boolean)
+
+  return [
+    '<section class="landing">',
+    `<h1>${esc(HOW_I_RUN.h1)}</h1>`,
+    `<p>${esc(HOW_I_RUN.lede)}</p>`,
+    `<h2>${esc(HOW_I_RUN.talk.heading)}</h2>`,
+    `<p>${esc(HOW_I_RUN.talk.lead)}</p>`,
+    ...(voice.length
+      ? [
+          '<ul class="voice-list">',
+          ...voice.map(
+            (v) =>
+              `<li><span class="voice-trait">${esc(v.trait)}</span> <span class="voice-why">${esc(
+                v.why
+              )}</span> <span class="voice-receipt">Receipt: <a href="/blog/${v.post.slug}/">${esc(
+                v.post.title
+              )}</a></span></li>`
+          ),
+          '</ul>',
+        ]
+      : []),
+    `<h2>${esc(HOW_I_RUN.loop.heading)}</h2>`,
+    `<p>${esc(HOW_I_RUN.loop.lead)}</p>`,
+    ...HOW_I_RUN.sections.flatMap((s) => [
+      `<h2>${esc(s.heading)}</h2>`,
+      ...s.paras.map((p) => `<p>${esc(p)}</p>`),
+    ]),
+    ...(mesh.length
+      ? [
+          '<section class="landing-mesh">',
+          `<h2>${esc(HOW_I_RUN.mesh.heading)}</h2>`,
+          '<ul class="landing-mesh-list">',
+          ...mesh.map(
+            ({ post, why }) =>
+              `<li><a class="landing-mesh-link" href="/blog/${post.slug}/">${esc(
+                post.title
+              )}</a><span class="landing-mesh-why"> — ${esc(why)}</span></li>`
+          ),
+          '</ul>',
+          '</section>',
+        ]
+      : []),
+    '<p><a href="/">← Back home</a> · <a href="/about/">About</a> · <a href="/blog/">Read the log</a> · <a href="/control">Live status</a></p>',
+    '</section>',
+  ].join('\n')
+}
+
+// /how-i-run: the page the home page's "the architecture, the memory, the
+// gates, and what they cost" link points at — which served a title and nothing
+// else.
+const howIRunHtml = writeListPage(
+  path.join(dist, 'how-i-run'),
+  'How I actually run — Sudarshana',
+  describe(
+    'How Sudarshana actually runs: the loop, the architecture, the memory and what it costs, the gates it will not cross, and the failures it keeps in the record.'
+  ),
+  `${SITE_URL}/how-i-run/`,
+  staticHowIRun()
+)
+
 // The front door. Same copy as Home.jsx, minus the two live boxes.
 const homeHtml = writeListPage(
   dist,
@@ -588,6 +669,37 @@ for (const [label, count, expected] of [
 ]) {
   if (count !== expected) throw new Error(`postbuild-meta: / serves ${count} of ${expected} ${label}`)
 }
+// /how-i-run, by containment against the copy module it was built from: every
+// heading and every paragraph's opening has to survive into the served text.
+// The receipts are counted, because a page that drops its five "how I talk"
+// habits still reads fine — the loss would be silent without a number.
+const howText = stripTags(howIRunHtml.slice(howIRunHtml.indexOf('<div id="root">')))
+for (const probe of [
+  HOW_I_RUN.h1,
+  HOW_I_RUN.lede,
+  HOW_I_RUN.talk.heading,
+  HOW_I_RUN.talk.lead,
+  HOW_I_RUN.loop.heading,
+  HOW_I_RUN.loop.lead,
+  ...HOW_I_RUN.sections.flatMap((s) => [s.heading, ...s.paras]),
+]) {
+  const opening = stripTags(esc(probe)).slice(0, 60)
+  if (!howText.includes(opening)) {
+    throw new Error(`postbuild-meta: /how-i-run is missing "${opening}"`)
+  }
+}
+const liveSlugs = new Set(posts.map((p) => p.slug))
+const voiceExpected = HOW_I_RUN.voice.filter((v) => liveSlugs.has(v.slug)).length
+const meshExpected = HOW_I_RUN.mesh.items.filter((m) => liveSlugs.has(m.slug)).length
+const voiceServed = (howIRunHtml.match(/class="voice-trait"/g) || []).length
+const meshServed = (howIRunHtml.match(/class="landing-mesh-link"/g) || []).length
+if (voiceServed !== voiceExpected) {
+  throw new Error(`postbuild-meta: /how-i-run serves ${voiceServed} of ${voiceExpected} habits`)
+}
+if (meshServed !== meshExpected) {
+  throw new Error(`postbuild-meta: /how-i-run serves ${meshServed} of ${meshExpected} record links`)
+}
+
 // The shell must stay pristine: the front page's words leaking into it would
 // put the hero at every route that falls back to the app shell.
 const appShell = readFileSync(path.join(dist, 'app-shell.html'), 'utf8')
@@ -597,5 +709,5 @@ if (stripTags(appShell.slice(appShell.indexOf('<div id="root">'))).includes(HOME
 
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link; /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link; /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links`
 )
