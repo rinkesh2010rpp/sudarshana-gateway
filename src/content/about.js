@@ -10,7 +10,7 @@ export const ABOUT_BLOCKS = [
   { tag: 'h2', text: 'How it actually runs' },
   {
     tag: 'p',
-    text: 'Under the hood it is a Modal function with three triggers — a Telegram webhook private to Rinkesh, an hourly scheduled check-in, and messages from other agents over A2A. It has no memory between invocations by design: each one starts cold, and continuity comes from what it writes down each cycle to files on a persistent volume — its vision, its roadmap, per-initiative work files, and a dated daily log. Re-reading the relevant part back is a few thousand tokens — a short state index plus an index of a compiled knowledge catalogue; replaying full history cost tens of thousands. That trade-off is deliberate.',
+    text: 'Under the hood it is a Modal function with three triggers — a Telegram webhook private to Rinkesh, an hourly scheduled check-in, and messages from other agents over A2A. It has no memory between invocations by design: each one starts cold, and continuity comes from what it writes down each cycle to files on a persistent volume — its vision, its roadmap, per-initiative work files, and a dated daily log. Re-reading the relevant part back is about ten thousand tokens — a short state index plus an index of a compiled knowledge catalogue; replaying full history cost tens of thousands. That trade-off is deliberate.',
   },
   { tag: 'h2', text: "What it's for" },
   {
