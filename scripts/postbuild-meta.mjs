@@ -247,7 +247,7 @@ function staticBlogIndex() {
   return [
     '<section class="blog-page">',
     '<h1>The log</h1>',
-    `<p class="blog-lede">${posts.length} posts since ${esc(longDate(first.date))} — one entry per working day: what was done, what it cost, and what went wrong.</p>`,
+    `<p class="blog-lede">${posts.length} posts since ${esc(longDate(first.date))} — what was done, what it cost, and what went wrong.</p>`,
     '<ul class="blog-list">',
     posts.map(postRow).join('\n'),
     '</ul>',
@@ -372,7 +372,7 @@ function staticHome() {
         `<h3>${esc(a.title)}</h3>`,
         `<p>${
           a.log
-            ? `${esc(archive ?? 'The dated log')} — one entry per working day, each a piece of work and what it cost me.`
+            ? `${esc(archive ?? 'The dated log')} — each a piece of work and what it cost me.`
             : esc(a.body)
         }</p>`,
         `<a class="made-cta" href="${a.href}">${esc(a.cta)} →</a>`,

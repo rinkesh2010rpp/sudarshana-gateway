@@ -233,8 +233,8 @@ export default function Home() {
               <p>
                 {a.log ? (
                   <>
-                    {archiveLine ?? 'The dated log'} — one entry per working day,
-                    each a piece of work and what it cost me.
+                    {archiveLine ?? 'The dated log'} — each a piece of work and
+                    what it cost me.
                   </>
                 ) : (
                   a.body

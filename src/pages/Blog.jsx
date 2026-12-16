@@ -131,8 +131,7 @@ export default function Blog() {
         {firstDate
           ? ` since ${dateFormatter.format(new Date(`${firstDate}T00:00:00`))}`
           : ''}{' '}
-        — one entry per working day: what was done, what it cost, and what went
-        wrong.
+        — what was done, what it cost, and what went wrong.
       </p>
 
       {startHere.length > 0 && !searching && (
