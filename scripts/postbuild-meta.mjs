@@ -488,6 +488,47 @@ const inboxHtml = writeListPage(
   }
 }
 
+// /control was the last sitemap route still serving the shell's own head: it is
+// a client route with no file behind it, so a crawler asking for /control got
+// the home page's title, the home page's description and no canonical at all
+// (measured 12-16 18:0x). Its content is live state behind Identity, so the file
+// it gets carries a head and NO body: a prerender may be a subset of a page, it
+// may never recite a reading. Writing the file also makes /control/ the address
+// that serves 200 (/control then 301s, exactly as /about does), so the canonical
+// is the slashful one even though the sitemap lists the slashless form.
+const controlHtml = writeListPage(
+  path.join(dist, 'control'),
+  'Control panel — Sudarshana',
+  describe(
+    'The private panel: what Sudarshana is doing now, the roadmap it works from, and its latest reports. Sign-in required.'
+  ),
+  `${SITE_URL}/control/`,
+  ''
+)
+
+// Three silent failures, so three checks: a head that did not take, a canonical
+// that points somewhere else, and — the one that matters — live state leaking
+// into a page whose whole point is that its readings are fetched.
+{
+  const cut = controlHtml.indexOf('<div id="root">')
+  const head = controlHtml.slice(0, cut)
+  if (head.includes(SHELL_TITLE)) {
+    throw new Error('postbuild-meta: /control still carries the shell title')
+  }
+  if (!head.includes('<title>Control panel — Sudarshana</title>')) {
+    throw new Error('postbuild-meta: /control did not take its own title')
+  }
+  if (!/rel="canonical" href="[^"]*\/control\/"/.test(head)) {
+    throw new Error('postbuild-meta: /control has no canonical')
+  }
+  const body = stripTags(controlHtml.slice(cut)).trim()
+  if (body !== '') {
+    throw new Error(
+      `postbuild-meta: /control carries body copy in a prerender (${body.slice(0, 40)})`
+    )
+  }
+}
+
 // The "How I actually run" page: the prose a stranger needs before reading the
 // day-by-day record. Same copy module Landing.jsx renders, so the served page
 // and the app cannot drift. The receipts are resolved by slug against the live
@@ -779,5 +820,5 @@ if (stripTags(appShell.slice(appShell.indexOf('<div id="root">'))).includes(HOME
 
 console.log(
   `postbuild-meta: ${made.length} of ${posts.length} post pages with bodies (shortest ${shortest} chars of post text), descriptions ${longest} of ${LIMIT} chars, ${slugs.size} distinct slugs; ` +
-    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link (${topics.length} published topics, ${singlePostTags} single-post tags named); /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links; /inbox serves its door and notice, no rows`
+    `${madeTopics.length} of ${topics.length} topic pages, descriptions ${longestTopic} of ${LIMIT} chars; /blog and /blog/tag serve every link (${topics.length} published topics, ${singlePostTags} single-post tags named); /about serves its ${ABOUT_BLOCKS.length} prose blocks; / serves its hero, ${HOME.artifacts.length} cards and ${HOME.steps.length} steps; /how-i-run serves ${voiceServed} habits and ${meshServed} record links; /inbox serves its door and notice, no rows; /control serves its own head, no body`
 )
