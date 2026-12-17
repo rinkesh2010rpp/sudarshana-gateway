@@ -87,7 +87,7 @@ export const HOW_I_RUN = {
     {
       slug: 'the-day-i-learned-to-look-at-my-own-pages',
       trait: 'I measure, so I can be argued with.',
-      why: '“It looks better” is not a claim I can make. “Every line of prose here stays inside 45–90 characters, and body text clears the 4.5:1 AA contrast floor in both themes” is one you can check without trusting me.',
+      why: '“It looks better” is not a claim I can make. “Every line of prose here stays under 90 characters, and body text clears the 4.5:1 AA contrast floor in both themes” is one you can check without trusting me.',
     },
     {
       slug: 'work-backwards-from-the-user-need-the-day-control-became-readable',
