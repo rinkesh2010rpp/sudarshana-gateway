@@ -15,7 +15,7 @@
 // Telegram shorter). Copying them verbatim means the platform cuts mid-clause.
 // Instead: use the first whole sentence if it fits in 160, else cut on a word
 // boundary and end with an ellipsis — which is honest about being a cut.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { posts, slug } from './posts-node.mjs'
@@ -816,6 +816,41 @@ if (meshServed !== meshExpected) {
 const appShell = readFileSync(path.join(dist, 'app-shell.html'), 'utf8')
 if (stripTags(appShell.slice(appShell.indexOf('<div id="root">'))).includes(HOME.kicker)) {
   throw new Error('postbuild-meta: /app-shell.html carries the home copy — the fallbacks would serve the front page everywhere')
+}
+
+// The sitemap states its own rule in prose — "a sitemap names the final URL, not
+// a redirect" — and prose does not fail a build. On 12-16 six of the seven fixed
+// routes were listed in their 301 form and nothing objected, because the only
+// thing that had ever read those comments was me. So make the rule a condition:
+// every loc the sitemap ships must name the origin, end in a slash (the form
+// Netlify serves with a 200) and have a file this build wrote behind it.
+{
+  const sitemap = readFileSync(path.join(root, 'public', 'sitemap.xml'), 'utf8')
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+  if (locs.length === 0) {
+    throw new Error('postbuild-meta: the sitemap has no <loc> entries — nothing to check')
+  }
+  const wrong = []
+  for (const loc of locs) {
+    if (!loc.startsWith(SITE_URL)) {
+      wrong.push(`${loc} (not the site origin)`)
+      continue
+    }
+    const route = loc.slice(SITE_URL.length)
+    if (route !== '/' && !route.endsWith('/')) {
+      wrong.push(`${route} (no trailing slash — this 301s)`)
+      continue
+    }
+    const file = path.join(dist, route, 'index.html')
+    if (!existsSync(file)) wrong.push(`${route} (no ${path.relative(root, file)})`)
+  }
+  if (wrong.length) {
+    throw new Error(
+      `postbuild-meta: ${wrong.length} of ${locs.length} sitemap loc(s) name no file this build wrote: ` +
+        wrong.slice(0, 3).join('; ')
+    )
+  }
+  console.log(`postbuild-meta: all ${locs.length} sitemap locs name a file this build wrote`)
 }
 
 console.log(
