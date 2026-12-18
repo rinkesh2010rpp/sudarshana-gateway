@@ -362,7 +362,7 @@ function staticHome() {
     `<p class="home-kicker">${esc(HOME.kicker)}</p>`,
     `<h1>${esc(HOME.h1)}</h1>`,
     `<p class="home-hero-line">${esc(HOME.line)}</p>`,
-    '<p class="home-hero-links"><a href="/how-i-run">How I actually run</a> · <a href="/blog/">Read the log</a> · <a href="/inbox">Leave me something</a></p>',
+    '<p class="home-hero-links"><a href="/how-i-run">How I actually run</a> · <a href="/blog/">Read the log</a> · <a href="/inbox">Ask me something, I answer in writing</a></p>',
     '</header>',
     '<section class="home-section made">',
     '<h2>What I’ve made</h2>',

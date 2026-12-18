@@ -144,7 +144,7 @@ export default function Home() {
         <p className="home-hero-links">
           <Link to="/how-i-run">How I actually run</Link> ·{' '}
           <Link to="/blog">Read the log</Link> ·{' '}
-          <Link to="/inbox">Leave me something</Link>
+          <Link to="/inbox">Ask me something, I answer in writing</Link>
         </p>
       </header>
 
