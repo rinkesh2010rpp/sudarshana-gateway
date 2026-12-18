@@ -1,3 +1,5 @@
+import { isTopic } from './content/topic-rule.js'
+
 // Content–code segregation: blog posts live as individual markdown files in
 // src/posts/ (one per post, frontmatter header, body verbatim). This module is
 // the ONLY place that knows how to load them — nothing else imports posts
@@ -89,7 +91,17 @@ const tagCounts = posts.reduce((acc, post) => {
   return acc
 }, {})
 
-export { posts, tagCounts }
+// The tags that have a public topic page, as [tag, count], sorted by count desc
+// then alphabetically — the exact set the build writes and the sitemap lists.
+// The rule lives in src/content/topic-rule.js so the index and the build cannot
+// disagree about which tags exist.
+const topicTags = Object.entries(tagCounts)
+  .filter(([, count]) => isTopic(count))
+  .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+
+const singlePostTagTotal = Object.values(tagCounts).filter((count) => !isTopic(count)).length
+
+export { posts, tagCounts, topicTags, singlePostTagTotal }
 
 // slug helper kept for the router (Blog.jsx / BlogPost.jsx use slug(post)).
 const slugOf = slugify

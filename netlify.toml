@@ -27,9 +27,16 @@
   to = "/blog/tag/rejection"
   status = 301
 
-# SPA fallback: route all non-file paths to index.html so react-router can
+# SPA fallback: route all non-file paths to the app shell so react-router can
 # resolve deep links like /blog/<slug> on direct visits / refreshes. Without
 # this, Netlify returns 404 for any path other than "/".
+#
+# The target is /app-shell.html, NOT /index.html, since 12-12. scripts/
+# postbuild-meta.mjs now writes the front page's own words into dist/index.html,
+# so pointing the fallbacks at it would serve the home hero at /control, /inbox
+# and every unknown path — a crawler reading one page at another page's URL.
+# The build copies the pristine shell to dist/app-shell.html before injecting,
+# and fails if the home copy ever leaks into that file.
 #
 # No `force` here, deliberately. scripts/postbuild-meta.mjs writes a real
 # dist/blog/<slug>/index.html for every post, carrying that post's own title and
@@ -39,7 +46,7 @@
 # the shell and is resolved by the router, exactly as the catch-all below does.
 [[redirects]]
   from = "/blog/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 # /about is a top-level client route (not a real file), so a direct visit or
@@ -47,7 +54,7 @@
 # file named about* served normally if one ever appears.
 [[redirects]]
   from = "/about"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 # /status is a 301 redirect to /control (the status page merged into the
@@ -61,13 +68,13 @@
 # /how-i-run is a top-level client route (P3 landing page). Same fallback.
 [[redirects]]
   from = "/how-i-run"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 # /inbox is a top-level client route (P5 visitor inbox). Same fallback.
 [[redirects]]
   from = "/inbox"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 # /inbox/:itemId is the inbox-answers step-2 detail view (client route, no real
@@ -75,7 +82,7 @@
 # page need the same SPA fallback; /inbox alone is covered by the rule above.
 [[redirects]]
   from = "/inbox/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 # /control is the private control-panel route (client route, no real file).
@@ -83,12 +90,12 @@
 # page loads. The page itself is a public shell; data stays behind auth.
 [[redirects]]
   from = "/control"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/control/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 # Catch-all, last: anything no rule above and no real file claimed. Without
@@ -104,5 +111,5 @@
 # and /assets/* are served normally.
 [[redirects]]
   from = "/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200

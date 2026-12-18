@@ -121,6 +121,16 @@ code {
   line-height: 135%;
   padding: var(--space-1) var(--space-2);
   background: var(--code-bg);
+  /* 2026-12-11: inline code is `display: inline-flex` above — an atomic box, so
+     one long token inside it has no break opportunity at all. A post carrying
+     `navigator.clipboard?.writeText(url)` therefore made the document 322px
+     wide on a 320px phone: invisible at 390, and invisible to every a11y rule,
+     because axe scores width nowhere. `anywhere` (not `break-word`) is what
+     changes the box's min-content size, which is what an inline-flex box is
+     actually sized by — it breaks only when the token would not otherwise fit,
+     so short tokens sit exactly where they did. Found by fitting all 174
+     sitemap pages, not a sample: 390 clean, 320 off by two pixels. */
+  overflow-wrap: anywhere;
 }
 
 /* Home hero: a tight, non-bland opening instead of a wall of paragraphs. */

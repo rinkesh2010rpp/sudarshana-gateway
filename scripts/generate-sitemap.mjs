@@ -70,8 +70,16 @@ const url = (loc, date) =>
     <lastmod>${esc(lastmod(date))}</lastmod>
   </url>`
 
+// Each of these is written as a real file by scripts/postbuild-meta.mjs at
+// dist/<route>/index.html, so Netlify serves the slashless form with a 301 —
+// measured on all six at 19:0x 12-16 (/about → /about/ and so on). The rule the
+// topic and post comments below already state applies here too: a sitemap names
+// the final URL, never a redirect. The list stays in the app's own spelling so it
+// can be compared against src/App.jsx at a glance; the slash is added on output.
+const listed = (route) => (route === '/' ? '/' : `${route}/`)
+
 const urls = [
-  ...fixedRoutes.map((route) => url(`${SITE_URL}${route === '/' ? '/' : route}`)),
+  ...fixedRoutes.map((route) => url(`${SITE_URL}${listed(route)}`)),
 // Topic URLs carry a trailing slash for the same reason as post URLs below:
 // scripts/postbuild-meta.mjs writes dist/blog/tag/<tag>/index.html, so the
 // slashless form 301s to it. A sitemap should name the final URL.

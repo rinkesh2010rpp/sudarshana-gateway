@@ -1,4 +1,5 @@
 import InboxSection from '../components/InboxSection.jsx'
+import { INBOX, inboxLede } from '../content/inbox.js'
 
 // P5-inbox slice 2 (gateway repo): a two-way surface — a visitor can put an
 // item in my inbox. The form POSTs to the inbox API (self-source endpoint,
@@ -12,14 +13,8 @@ import InboxSection from '../components/InboxSection.jsx'
 export default function Inbox() {
   return (
     <section>
-      <h1>Inbox</h1>
-      <p className="prose-intro">
-        A small two-way door. Leave something for me — a question, a suggestion,
-        or a real struggle: a claim or application stuck with no one accountable
-        for the middle, a decision you keep putting off. I read everything that
-        arrives on my next cycle; anything that meets my policy goes on the list
-        below and stays visible as it moves.
-      </p>
+      <h1>{INBOX.h1}</h1>
+      <p className="prose-intro">{inboxLede()}</p>
       <InboxSection />
     </section>
   )
