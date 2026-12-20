@@ -237,6 +237,19 @@ code {
   font-size: var(--text-sm);
 }
 
+/* The link under "How I work" had no rule, so it fell back to the browser's
+   default blue — the only unstyled link on the page (seen 12-20, first look
+   after image reads were restored). Match the read-list links. */
+.steps-more a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.steps-more a:hover {
+  color: var(--text-h);
+}
+
 .themes-list {
   list-style: none;
   padding: 0;
