@@ -2654,3 +2654,17 @@ main:focus-visible {
 .ctrl-land:focus-visible {
   outline: none;
 }
+
+/* ── One base link rule (2026-12-20) ────────────────────────────────────────
+   Links here are coloured per class, so a <Link> written without one fell
+   straight through to the browser's default blue: 14 anchors across 8 routes
+   (measured with computed style on 12-20: /about 2, /how-i-run 4, /blog 1,
+   /blog/tag 1, /control 1, a post 1, a topic 4) — the same shape as the home
+   page's How-I-work link fixed at 13:0x. One base rule instead of fourteen
+   per-page patches; every class-scoped rule still wins on specificity, and an
+   author colour also overrides the UA :visited purple. */
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
